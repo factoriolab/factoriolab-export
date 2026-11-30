@@ -4,6 +4,51 @@ local utils = require("utils")
 
 local entities = {}
 
+local function size(entity)
+  local box = entity.collision_box
+  if not box then
+    return { 0, 0 }
+  end
+
+  local left, top, right, bottom = 0, 0, 0, 0
+  if box[1] then
+    left = box[1][1]
+    top = box[1][2]
+    right = box[2][1]
+    bottom = box[2][2]
+  else
+    left = box.left_top.x
+    top = box.left_top.y
+    right = box.right_bottom.x
+    bottom = box.right_bottom.y
+  end
+
+  if entity.has_flag("placeable-off-grid") then
+    return { right - left, bottom - top }
+  end
+
+  local width_even = (entity.tile_width % 2) == 0
+  local height_even = (entity.tile_height % 2) == 0
+
+  -- Count tile centers occluded by collision box
+  local tile_width, tile_height
+  if width_even then
+    -- Box origin is offset 0.5 from tile centers
+    tile_width = math.floor(0.5 - left) + math.floor(0.5 + right)
+  else
+    -- Add 1 for the box's {0, 0}
+    tile_width = 1 + math.floor(-left) + math.floor(right)
+  end
+
+  if height_even then
+    tile_height = math.floor(0.5 - top) + math.floor(0.5 + bottom)
+  else
+    tile_height = 1 + math.floor(-top) + math.floor(bottom)
+  end
+
+  return { tile_width, tile_height }
+end
+
 local function convert_energy(energy)
   return energy and energy ~= 0 and energy / 1000 * 60 or nil
 end
@@ -93,7 +138,7 @@ function entities.beacon(entity)
     range = entity.get_supply_area_distance(),
     usage = entity_usage(entity),
     disallowedEffects = utils.disallowed_effects(entity),
-    size = utils.size(entity)
+    size = size(entity)
   }
 
   if next(entity.profile) then
@@ -341,7 +386,7 @@ function entities.machine(entity, item)
     fuelTypes = machine_fuel_types(entity),
     neighborBonus = entity.neighbour_bonus and entity.neighbour_bonus * 100,
     silo = machine_silo(entity),
-    size = utils.size(entity),
+    size = size(entity),
     baseEffect = machine_base_effect(entity),
     locations = utils.locations(entity),
     ingredientUsage = machine_ingredient_usage(entity)

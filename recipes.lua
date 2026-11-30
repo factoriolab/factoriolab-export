@@ -15,9 +15,9 @@ end
 
 function recipes.included(recipe)
   if
-    not state.recipes_fixed[recipe.name] and recipe.enabled == false and
+      not state.recipes_fixed[recipe.name] and recipe.enabled == false and
       (not state.recipes_locked[recipe.name] or recipe.hidden)
-   then
+  then
     return false
   end
 

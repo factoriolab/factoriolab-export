@@ -3,6 +3,7 @@ local items = require("items")
 local iterate_collection = require("iterate-collection")
 local process_recipes = require("process-recipes")
 local state = require("state")
+local utils = require("utils")
 
 return function()
   local item_map = {}
@@ -96,15 +97,37 @@ return function()
       return
     end
 
-    local sprite = "fluid/" .. name
-    local item = {
-      id = "fluid-" .. name,
-      icon = sprite,
-      types = { "fluid" }
-    }
+    items.add_temp(name, proto.default_temperature)
 
-    table.insert(state.items_meta, { item = item, sprite = sprite, scale = 2, proto = proto })
-    state.item_map[item.id] = item
+    local sprite = "fluid/" .. name
+    for temp, _ in pairs(state.fluid_temps[name]) do
+      local item = {
+        id = "fluid-" .. name,
+        icon = sprite,
+        types = { "fluid" }
+      }
+
+      if temp ~= proto.default_temperature then
+        item.id = item.id .. "-" .. temp
+      end
+
+      if utils.size(state.fluid_temps[name]) > 1 then
+        item.iconText = temp .. "°"
+        table.insert(state.items_meta,
+          {
+            item = item,
+            localised_name = { "factoriolab-export.fluid-temp", proto.localised_name, temp },
+            sprite =
+                sprite,
+            scale = 2,
+            proto = proto
+          })
+      else
+        table.insert(state.items_meta, { item = item, sprite = sprite, scale = 2, proto = proto })
+      end
+
+      state.item_map[item.id] = item
+    end
   end
 
   iterate_collection(

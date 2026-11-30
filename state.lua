@@ -1,4 +1,4 @@
-state = {}
+local state = {}
 
 -- The first player, used to request translations and take icons screenshot.
 state.player = nil
