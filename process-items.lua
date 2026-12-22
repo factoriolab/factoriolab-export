@@ -92,13 +92,23 @@ return function()
     end
   end
 
+  local function has_ocean(name)
+    for surface_name, surface_proto in pairs(prototypes.space_location) do
+      if utils.has_ocean(surface_proto, name) then
+        return true
+      end
+    end
+
+    return false
+  end
+
   local function process_fluid(name, proto)
     if proto.parameter then
       return
     end
 
     -- Only add default temperature if fluid would be excluded otherwise
-    if utils.size(state.fluid_temps[name]) == 0 then
+    if utils.size(state.fluid_temps[name]) == 0 or has_ocean(name) then
       items.add_temp(name, proto.default_temperature)
     end
 
