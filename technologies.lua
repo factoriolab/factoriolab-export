@@ -2,6 +2,9 @@ local state = require("state")
 
 local technologies = {}
 
+local recipe_productivity = {}
+local recipe_unlock = {}
+
 local function prerequisites(technology)
   local result = {}
 
@@ -13,7 +16,7 @@ local function prerequisites(technology)
 end
 
 function technologies.technology(technology)
-  local result = {prerequisites = prerequisites(technology)}
+  local result = { prerequisites = prerequisites(technology) }
 
   for _, effect in ipairs(technology.effects) do
     if effect.type == "belt-stack-size-bonus" then
@@ -24,19 +27,25 @@ function technologies.technology(technology)
         result.inserterStack = {}
       end
 
-      table.insert(result.inserterStack, {value = effect.modifier, category = "bulk"})
+      table.insert(result.inserterStack, { value = effect.modifier, category = "bulk" })
     elseif effect.type == "change-recipe-productivity" then
       if not result.recipeProductivity then
         result.recipeProductivity = {}
       end
 
-      table.insert(result.recipeProductivity, {id = effect.recipe, value = effect.change})
+      table.insert(result.recipeProductivity, { id = effect.recipe, value = effect.change })
+
+      if not recipe_productivity[effect.recipe] then
+        recipe_productivity[effect.recipe] = {}
+      end
+
+      table.insert(recipe_productivity[effect.recipe], { collection = result.recipeProductivity, value = effect.change })
     elseif effect.type == "inserter-stack-size-bonus" then
       if not result.inserterStack then
         result.inserterStack = {}
       end
 
-      table.insert(result.inserterStack, {value = effect.modifier})
+      table.insert(result.inserterStack, { value = effect.modifier })
     elseif effect.type == "laboratory-productivity" then
       result.researchProductivity = (result.researchProductivity or 0) + effect.modifier
       state.flags["researchProductivity"] = true
@@ -55,12 +64,33 @@ function technologies.technology(technology)
         result.recipeUnlock = {}
       end
 
+
       table.insert(result.recipeUnlock, effect.recipe)
       state.recipes_locked[effect.recipe] = true
+
+      if not recipe_unlock[effect.recipe] then
+        recipe_unlock[effect.recipe] = {}
+      end
+
+      table.insert(recipe_unlock[effect.recipe], result.recipeUnlock)
     end
   end
 
   return result
+end
+
+function technologies.add_recipe_alias(name, alias)
+  if recipe_productivity[name] then
+    for _, info in pairs(recipe_productivity[name]) do
+      table.insert(info.collection, { id = alias, value = info.value })
+    end
+  end
+
+  if recipe_unlock[name] then
+    for _, collection in pairs(recipe_unlock[name]) do
+      table.insert(collection, alias)
+    end
+  end
 end
 
 return technologies

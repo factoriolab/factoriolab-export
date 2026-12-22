@@ -54,10 +54,14 @@ state.producers = {
   resource_fluid = {}
 }
 state.machines = {
-  boiler = {},
-  lab = {},
-  offshore_pump = {},
-  silo = {}
+  boiler = {},               -- Record<string, MachineInfo>
+  ["fusion-generator"] = {}, -- Record<string, MachineInfo>
+  ["fusion-reactor"] = {},   -- Record<string, MachineInfo>
+  generator = {},            -- Record<string, MachineInfo>
+  lab = {},                  -- string[]
+  ["offshore-pump"] = {},    -- Record<string, MachineInfo>
+  reactor = {},              -- Record<string, MachineInfo>
+  silo = {}                  -- Record<string, SiloInfo>
 }
 -- Map of item id to item. Record<string, Item>
 state.item_map = {}

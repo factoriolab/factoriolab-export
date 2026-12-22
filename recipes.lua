@@ -3,14 +3,66 @@ local state = require("state")
 local recipes = {}
 
 function recipes.ingredients(recipe)
-  local result = {}
+  local ingredients = {}
 
+  local fluid_temp_options = {}
   for _, ingredient in ipairs(recipe.ingredients) do
     local id = ingredient.type .. "-" .. ingredient.name
-    result[id] = ingredient.amount
+    ingredients[id] = ingredient.amount
+
+    if ingredient.type == "fluid" then
+      fluid_temp_options[ingredient.name] = {}
+      if ingredient.temperature then
+        fluid_temp_options[ingredient.name][ingredient.temperature] = true
+      else
+        for temp, _ in pairs(state.fluid_temps[ingredient.name]) do
+          if (not ingredient.minimum_temperature or temp >= ingredient.minimum_temperature) and (not ingredient.maximum_temperature or temp <= ingredient.maximum_temperature) then
+            fluid_temp_options[ingredient.name][temp] = true
+          end
+        end
+      end
+    end
   end
 
-  return result
+  if next(fluid_temp_options) == nil then
+    return { { ingredients = ingredients, ids = {} } }
+  end
+
+  local in_options = { { ingredients = ingredients, ids = {} } }
+  for name, temps in pairs(fluid_temp_options) do
+    local default_temp = prototypes.fluid[name].default_temperature
+    local old = in_options
+    in_options = {}
+    for temp, _ in pairs(temps) do
+      for _, opt in ipairs(old) do
+        if temp == default_temp then
+          table.insert(in_options, opt)
+        else
+          local altered = {}
+          local old_id = "fluid-" .. name
+          local new_id = old_id .. "-" .. temp
+
+          for key, value in pairs(opt.ingredients) do
+            if key == old_id then
+              altered[new_id] = value
+            else
+              altered[key] = value
+            end
+          end
+
+          local ids = {}
+          for _, id in pairs(opt.ids) do
+            table.insert(ids, id)
+          end
+
+          table.insert(ids, new_id)
+          table.insert(in_options, { ingredients = altered, ids = ids, temp = temp })
+        end
+      end
+    end
+  end
+
+  return in_options
 end
 
 function recipes.included(recipe)
@@ -35,6 +87,10 @@ function recipes.products(products)
 
   for _, product in ipairs(products) do
     local id = product.type .. "-" .. product.name
+    if product.type == "fluid" and product.temperature and product.temperature ~= prototypes.fluid[product.name].default_temperature then
+      id = id .. "-" .. product.temperature
+    end
+
     local amount = product.amount
     if not amount then
       amount = (product.amount_max + product.amount_min) / 2

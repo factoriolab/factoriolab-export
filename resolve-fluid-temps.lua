@@ -1,7 +1,6 @@
 local iterate_collection = require("iterate-collection")
 local process_technologies = require("process-technologies")
 local items = require("items")
-local state = require("state")
 
 return function()
   local function process_entity(name, proto)
@@ -33,6 +32,22 @@ return function()
   local function process_recipe(name, proto)
     if proto.parameter then
       return
+    end
+
+    for _, ingredient in ipairs(proto.ingredients) do
+      if ingredient.type == "fluid" then
+        if ingredient.minimum_temperature ~= nil then
+          items.add_temp(ingredient.name, ingredient.minimum_temperature)
+        end
+
+        if ingredient.maximum_temperature ~= nil then
+          items.add_temp(ingredient.name, ingredient.maximum_temperature)
+        end
+
+        if ingredient.temperature ~= nil then
+          items.add_temp(ingredient.name, ingredient.temperature)
+        end
+      end
     end
 
     for _, product in ipairs(proto.products) do

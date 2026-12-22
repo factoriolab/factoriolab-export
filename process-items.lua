@@ -97,7 +97,10 @@ return function()
       return
     end
 
-    items.add_temp(name, proto.default_temperature)
+    -- Only add default temperature if fluid would be excluded otherwise
+    if utils.size(state.fluid_temps[name]) == 0 then
+      items.add_temp(name, proto.default_temperature)
+    end
 
     local sprite = "fluid/" .. name
     for temp, _ in pairs(state.fluid_temps[name]) do
@@ -130,6 +133,26 @@ return function()
     end
   end
 
+  local function process_power()
+    table.insert(state.items_meta,
+      {
+        item = { id = "power", icon = "virtual-signal/signal-lightning", category = "power", row = 0 },
+        localised_name = { "factoriolab-export.power" },
+        sprite = "virtual-signal/signal-lightning",
+        scale = 2
+      })
+
+    table.insert(state.items_meta,
+      {
+        item = { id = "heat", icon = "virtual-signal/signal-thermometer-red", category = "power", row = 0 },
+        localised_name = { "factoriolab-export.heat" },
+        sprite = "virtual-signal/signal-thermometer-red",
+        scale = 2
+      })
+
+    script.on_event(defines.events.on_tick, process_recipes)
+  end
+
   iterate_collection(
     prototypes.item,
     process_item,
@@ -138,7 +161,7 @@ return function()
         prototypes.entity,
         process_entity,
         function()
-          iterate_collection(prototypes.fluid, process_fluid, process_recipes)
+          iterate_collection(prototypes.fluid, process_fluid, process_power)
         end
       )
     end

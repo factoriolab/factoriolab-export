@@ -19,7 +19,7 @@ return function()
       technology = technologies.technology(proto)
     }
     state.items_used[item.id] = true
-    table.insert(state.items_meta, {item = item, sprite = sprite, scale = 0.5, proto = proto})
+    table.insert(state.items_meta, { item = item, sprite = sprite, scale = 0.5, proto = proto })
 
     local technology = state.player.force.technologies[name]
     if technology.researched or technology.level > 1 then
@@ -45,10 +45,10 @@ return function()
         time = proto.research_unit_energy / 60,
         producers = state.machines.lab,
         ["in"] = ingredients,
-        out = {[id] = 1},
-        flags = {"technology"}
+        out = { [id] = 1 },
+        flags = { "technology" }
       }
-      table.insert(state.recipes_meta, {recipe = recipe, proto = proto})
+      table.insert(state.recipes_meta, { recipe = recipe, proto = proto })
     end
   end
 

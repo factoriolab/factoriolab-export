@@ -119,8 +119,11 @@ end
 function utils.compare_protos(a, b)
   local ap = a.proto
   local bp = b.proto
-  local result = nil
-  if ap.group.order ~= bp.group.order then
+  if not ap then
+    return bp == nil
+  elseif not bp then
+    return true
+  elseif ap.group.order ~= bp.group.order then
     return ap.group.order < bp.group.order
   elseif ap.group.name ~= bp.group.name then
     return ap.group.name < bp.group.name

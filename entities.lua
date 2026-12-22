@@ -70,7 +70,7 @@ function entities.get_usage(entity, quality)
 
     local fluid_per_tick = entity.get_fluid_usage_per_tick(quality)
     local joules = fluid.heat_capacity
-    local energy = fluid_per_tick * fluid.default_temperature * joules
+    local energy = fluid_per_tick * fluid.default_temperature * joules * -1
     return convert_energy(energy)
   elseif entity.type == "generator" then
     local usage = entity.get_max_power_output(quality)
@@ -342,10 +342,18 @@ local function process_producers(entity, item)
     add_producers(item.id, entity.burner_prototype.fuel_categories, "burner")
   end
 
-  if entity.type == "offshore-pump" then
-    state.machines.offshore_pump[entity.name] = { id = item.id, output = output_fluid(entity) }
-  elseif entity.type == "boiler" then
-    state.machines.boiler[entity.name] = { id = item.id, output = output_fluid(entity), input = input_fluid(entity) }
+  if entity.type == "boiler"
+      or entity.type == "fusion-generator"
+      or entity.type == "fusion-reactor"
+      or entity.type == "generator"
+      or entity.type == "offshore-pump"
+      or entity.type == "reactor"
+  then
+    state.machines[entity.type][entity.name] = {
+      id = item.id,
+      input = input_fluid(entity),
+      output = output_fluid(entity)
+    }
   elseif entity.type == "rocket-silo" then
     -- TODO: Handle silos without fixed part recipes?
     if entity.fixed_recipe then
@@ -384,7 +392,7 @@ function entities.machine(entity, item)
     heat = entity_heat(entity),
     pollution = machine_pollution(entity),
     fuelTypes = machine_fuel_types(entity),
-    neighborBonus = entity.neighbour_bonus and entity.neighbour_bonus * 100,
+    neighborBonus = entity.neighbour_bonus and entity.neighbour_bonus ~= 0 and entity.neighbour_bonus * 100,
     silo = machine_silo(entity),
     size = size(entity),
     baseEffect = machine_base_effect(entity),
