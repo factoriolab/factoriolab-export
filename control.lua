@@ -1,16 +1,16 @@
-local process_technologies = require("process-technologies")
+local resolve_fluid_temps = require("resolve-fluid-temps")
 local state = require("state")
 
 local function setup(player)
   state.player = player
-  state.player.print({"factoriolab-export.initiate"})
+  state.player.print({ "factoriolab-export.initiate" })
 
   state.entries_per_tick = settings.global["factoriolab-export-entries-per-tick"].value
   if script.feature_flags.space_travel then
     table.insert(state.data.flags, "rockets")
   end
 
-  script.on_event(defines.events.on_tick, process_technologies)
+  script.on_event(defines.events.on_tick, resolve_fluid_temps)
 end
 
 -- Quickbar shortcut

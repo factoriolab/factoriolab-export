@@ -1,4 +1,4 @@
-state = {}
+local state = {}
 
 -- The first player, used to request translations and take icons screenshot.
 state.player = nil
@@ -36,6 +36,8 @@ state.items_meta = {}
 state.items_used = {}
 -- Items removed because they are not needed in the final data. Record<string, true>
 state.items_removed = {}
+-- Temperatures found for fluids. Record<string, Record<number, true>>
+state.fluid_temps = {}
 -- Meta recipes. { recipe: Recipe, sprite: string, scale: number, localised_string: string, proto: Entity }[]
 state.recipes_meta = {}
 -- Recipes that can be enabled in this data set. Record<string, true>
@@ -52,10 +54,14 @@ state.producers = {
   resource_fluid = {}
 }
 state.machines = {
-  boiler = {},
-  lab = {},
-  offshore_pump = {},
-  silo = {}
+  boiler = {},               -- Record<string, MachineInfo>
+  ["fusion-generator"] = {}, -- Record<string, MachineInfo>
+  ["fusion-reactor"] = {},   -- Record<string, MachineInfo>
+  generator = {},            -- Record<string, MachineInfo>
+  lab = {},                  -- string[]
+  ["offshore-pump"] = {},    -- Record<string, MachineInfo>
+  reactor = {},              -- Record<string, MachineInfo>
+  silo = {}                  -- Record<string, SiloInfo>
 }
 -- Map of item id to item. Record<string, Item>
 state.item_map = {}

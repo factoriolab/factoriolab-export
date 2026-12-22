@@ -1,7 +1,9 @@
 local iterate_collection = require("iterate-collection")
 local process_categories = require("process-categories")
+local entities = require("entities")
 local recipes = require("recipes")
 local state = require("state")
+local technologies = require("technologies")
 local utils = require("utils")
 
 return function()
@@ -19,7 +21,7 @@ return function()
       local id = "item-" .. name
 
       for entity_name, info in pairs(state.machines.silo) do
-        local recipe_in = {[id] = 1}
+        local recipe_in = { [id] = 1 }
         for item_id, amount in pairs(info.recipe_in) do
           if not recipe_in[item_id] then
             recipe_in[item_id] = 0
@@ -29,14 +31,14 @@ return function()
         end
 
         local recipe = {
-          id = "launch-" .. info.id .. "-" .. id,
+          id = info.id .. "-" .. id .. "-launch",
           icon = item.icon,
           time = 40.6,
           ["in"] = recipe_in,
           out = out,
           catalyst = catalyst,
           part = info.part,
-          producers = {info.id}
+          producers = { info.id }
         }
 
         recipes.store_used_items(recipe)
@@ -44,50 +46,8 @@ return function()
           state.recipes_meta,
           {
             recipe = recipe,
-            localised_name = {"factoriolab-export.launch-item", proto.localised_name},
+            localised_name = { "factoriolab-export.launch-item", proto.localised_name },
             proto = product_proto
-          }
-        )
-      end
-    end
-
-    if proto.burnt_result then
-      -- Burn recipes
-      local producer_map = {}
-      for _, fuel_category in ipairs(proto.fuel_categories) do
-        local category_producers = state.producers.burner[fuel_category]
-        if category_producers then
-          for _, producer in ipairs(category_producers) do
-            producer_map[producer] = true
-          end
-        end
-      end
-
-      local producers = {}
-      for producer, _ in pairs(producer_map) do
-        table.insert(producers, producer)
-      end
-
-      if #producers > 0 then
-        local item = state.item_map["item-" .. proto.burnt_result.name]
-
-        local recipe = {
-          id = "burn-" .. name,
-          icon = item.icon,
-          time = 1,
-          ["in"] = {["item-" .. name] = 0},
-          out = {[item.id] = 0},
-          producers = producers,
-          flags = {"burn"}
-        }
-
-        recipes.store_used_items(recipe)
-        table.insert(
-          state.recipes_meta,
-          {
-            recipe = recipe,
-            localised_name = {"factoriolab-export.x-from-y", proto.burnt_result.localised_name, proto.localised_name},
-            proto = proto.burnt_result
           }
         )
       end
@@ -97,11 +57,11 @@ return function()
       -- Spoil recipes
       local item = state.item_map["item-" .. proto.spoil_result.name]
       local recipe = {
-        id = "spoil-" .. name,
+        id = name .. "-spoil",
         icon = item.icon,
         time = 1,
-        ["in"] = {["item-" .. name] = 1},
-        out = {[item.id] = 1}
+        ["in"] = { ["item-" .. name] = 1 },
+        out = { [item.id] = 1 }
       }
 
       recipes.store_used_items(recipe)
@@ -109,33 +69,33 @@ return function()
         state.recipes_meta,
         {
           recipe = recipe,
-          localised_name = {"factoriolab-export.x-from-y", proto.spoil_result.localised_name, proto.localised_name},
+          localised_name = { "factoriolab-export.x-from-y", proto.spoil_result.localised_name, proto.localised_name },
           proto = proto.spoil_result
         }
       )
     end
 
     if
-      proto.plant_result and proto.plant_result.mineable_properties.minable and
+        proto.plant_result and proto.plant_result.mineable_properties.minable and
         proto.plant_result.mineable_properties.products
-     then
+    then
       -- Agriculture recipes
       local product_proto = utils.first_product_proto(proto.plant_result.mineable_properties.products)
       local out, catalyst, total = recipes.products(proto.plant_result.mineable_properties.products)
       local first_out = next(out)
       local item = state.item_map[first_out]
       local sprite = "entity/" .. proto.plant_result.name
-      table.insert(state.icons, {sprite = sprite, scale = 2})
+      table.insert(state.icons, { sprite = sprite, scale = 2 })
       local recipe = {
-        id = "harvest-" .. proto.plant_result.name,
+        id = proto.plant_result.name .. "-harvest",
         icon = sprite,
         time = proto.plant_result.growth_ticks / 60,
-        ["in"] = {["item-" .. name] = 1},
+        ["in"] = { ["item-" .. name] = 1 },
         out = out,
         catalyst = catalyst,
         cost = 100 / total,
         locations = utils.locations(proto.plant_result),
-        flags = {"showCount"}
+        flags = { "showCount" }
       }
 
       recipes.store_used_items(recipe)
@@ -143,7 +103,7 @@ return function()
         state.recipes_meta,
         {
           recipe = recipe,
-          localised_name = {"factoriolab-export.harvest-item", proto.plant_result.localised_name},
+          localised_name = { "factoriolab-export.harvest-item", proto.plant_result.localised_name },
           proto = product_proto
         }
       )
@@ -179,7 +139,7 @@ return function()
 
         if item and #locations > 0 and #producers > 0 and total > 0 then
           local recipe = {
-            id = "resource-" .. name,
+            id = name .. "-mining",
             icon = item.icon,
             time = proto.mineable_properties.mining_time,
             ["in"] = recipe_in,
@@ -187,7 +147,7 @@ return function()
             catalyst = catalyst,
             producers = producers,
             cost = 100 / total,
-            flags = {"mining"},
+            flags = { "mining" },
             locations = locations
           }
 
@@ -200,10 +160,109 @@ return function()
             state.recipes_meta,
             {
               recipe = recipe,
-              localised_name = {"factoriolab-export.mining-item", proto.localised_name},
+              localised_name = { "factoriolab-export.mining-item", proto.localised_name },
               proto = product_proto
             }
           )
+        end
+      end
+    elseif proto.type == "reactor" then
+      local info = state.machines.reactor[name]
+      local heat = entities.get_usage(proto)
+      if proto.burner_prototype and proto.burner_prototype.effectivity ~= 1 then
+        heat = heat / proto.burner_prototype.effectivity
+      end
+
+      local recipe = {
+        id = name .. "-react",
+        icon = "virtual-signal/signal-thermometer-red",
+        category = "power",
+        row = 1,
+        time = 1,
+        ["in"] = {},
+        out = { ["heat"] = heat },
+        producers = { info.id }
+      }
+      recipes.store_used_items(recipe)
+      table.insert(state.recipes_meta, {
+        recipe = recipe,
+        proto = proto,
+      })
+    elseif proto.type == "fusion-generator" then
+      local info = state.machines["fusion-generator"][name]
+      local usage = proto.get_fluid_usage_per_tick() * 60
+      local recipe_in = {
+        ["fluid-" .. info.input] = usage
+      }
+      local recipe_out = {
+        ["fluid-" .. info.output] = usage * (proto.effectivity or 1)
+      }
+
+      local recipe = {
+        id = name .. "-generate",
+        icon = "virtual-signal/signal-lightning",
+        category = "power",
+        row = 2,
+        time = 1,
+        ["in"] = recipe_in,
+        out = recipe_out,
+        producers = { info.id }
+      }
+      recipes.store_used_items(recipe)
+      table.insert(state.recipes_meta, {
+        recipe = recipe,
+        proto = proto,
+      })
+    elseif proto.type == "generator" then
+      local info = state.machines["generator"][name]
+      if info.input and state.fluid_temps[info.input] then
+        local fluid = prototypes.fluid[info.input]
+        local usage = proto.get_fluid_usage_per_tick() * 60
+        for temp, _ in pairs(state.fluid_temps[info.input]) do
+          local diff = temp - fluid.default_temperature
+          if diff > 0 and temp <= proto.maximum_temperature then
+            local fluid_temp = info.input
+            if temp ~= fluid.default_temperature then
+              fluid_temp = fluid_temp .. "-" .. temp
+            end
+
+            local recipe_in = {
+              ["fluid-" .. fluid_temp] = usage
+            }
+
+            local recipe_out = {}
+            if info.output then
+              recipe_out[info.output] = usage
+            end
+
+            local recipe = {
+              id = name .. "-" .. fluid_temp .. "-generate",
+              icon = "virtual-signal/signal-lightning",
+              category = "power",
+              row = 2,
+              time = 1,
+              ["in"] = recipe_in,
+              out = recipe_out,
+              producers = { info.id }
+            }
+            recipes.store_used_items(recipe)
+
+            if temp == proto.maximum_temperature then
+              table.insert(state.recipes_meta, {
+                recipe = recipe,
+                proto = proto,
+              })
+            else
+              recipe.iconText = temp .. "°"
+              recipe.usageFactor = diff / (proto.maximum_temperature - fluid.default_temperature)
+
+              table.insert(state.recipes_meta, {
+                recipe = recipe,
+                localised_name = { "factoriolab-export.fluid-temp", proto.localised_name, temp },
+                proto = proto,
+              })
+            end
+          end
         end
       end
     end
@@ -226,7 +285,7 @@ return function()
 
     if #locations > 0 then
       local producers = {}
-      for entity_name, info in pairs(state.machines.offshore_pump) do
+      for _, info in pairs(state.machines["offshore-pump"]) do
         if not info.output or info.output == name then
           table.insert(producers, info.id)
         end
@@ -234,11 +293,11 @@ return function()
 
       if #producers > 0 then
         local recipe = {
-          id = "offshore-pump-" .. name,
+          id = name .. "-pump",
           icon = item.icon,
           time = 1,
           ["in"] = {},
-          out = {[item.id] = 1},
+          out = { [item.id] = 1 },
           producers = producers,
           locations = locations
         }
@@ -248,7 +307,7 @@ return function()
           state.recipes_meta,
           {
             recipe = recipe,
-            localised_name = {"factoriolab-export.offshore-pump-item", proto.localised_name},
+            localised_name = { "factoriolab-export.offshore-pump-item", proto.localised_name },
             proto = proto
           }
         )
@@ -256,37 +315,79 @@ return function()
     end
 
     -- Boiler recipes
-    local input_producers = {}
-    for entity_name, info in pairs(state.machines.boiler) do
+    for boiler_name, info in pairs(state.machines.boiler) do
       if info.output == name and info.input then
-        if not input_producers[info.input] then
-          input_producers[info.input] = {}
+        local input_id = "fluid-" .. info.input
+        local boiler = prototypes.entity[boiler_name]
+        local input = prototypes.fluid[info.input]
+        local temp_diff = boiler.target_temperature - input.default_temperature
+        local input_joules = input.heat_capacity
+        local output_joules = proto.heat_capacity
+        local energy_reqd = temp_diff * input_joules / 1000
+        local output_fluid = input_joules / output_joules
+        local boiler_power = entities.get_usage(boiler)
+        local speed = boiler_power / energy_reqd
+        local out_id = "fluid-" .. name
+        if boiler.target_temperature ~= proto.default_temperature then
+          out_id = out_id .. "-" .. boiler.target_temperature
         end
 
-        table.insert(input_producers[info.input], info.id)
+        local out_item = state.item_map[out_id]
+
+        local recipe = {
+          id = boiler_name .. "-" .. name .. "-boil",
+          icon = out_item.icon,
+          time = 1,
+          ["in"] = { [input_id] = speed },
+          out = { [out_id] = output_fluid * speed },
+          producers = { info.id }
+        }
+
+        recipes.store_used_items(recipe)
+        table.insert(
+          state.recipes_meta,
+          {
+            recipe = recipe,
+            localised_name = { "factoriolab-export.x-from-y-in", prototypes.fluid[name].localised_name, prototypes.fluid[info.input].localised_name, prototypes.entity[boiler_name].localised_name },
+            proto = proto
+          }
+        )
       end
     end
 
-    for input, producers in pairs(input_producers) do
-      local input_id = "fluid-" .. input
-      local recipe = {
-        id = "boiler-" .. name,
-        icon = item.icon,
-        time = 1,
-        ["in"] = {[input_id] = 1},
-        out = {[item.id] = 10},
-        producers = producers
-      }
-
-      recipes.store_used_items(recipe)
-      table.insert(
-        state.recipes_meta,
-        {
-          recipe = recipe,
-          localised_name = {"factoriolab-export.boil-item", prototypes.fluid[input].localised_name},
-          proto = proto
+    -- Fusion reactor recipes
+    for reactor_name, info in pairs(state.machines["fusion-reactor"]) do
+      if info.output == name then
+        local reactor = prototypes.entity[reactor_name]
+        local usage = reactor.get_fluid_usage_per_tick() * 60
+        local recipe_in = {
+          ["fluid-" .. info.input] = usage
         }
-      )
+        local recipe_out = {
+          ["fluid-" .. info.output] = usage * (reactor.effectivity or 1)
+        }
+
+        local recipe = {
+          id = reactor_name .. "-react",
+          icon = item.icon,
+          category = "power",
+          row = 0,
+          time = 1,
+          ["in"] = recipe_in,
+          out = recipe_out,
+          producers = { info.id }
+        }
+
+        recipes.store_used_items(recipe)
+        table.insert(
+          state.recipes_meta,
+          {
+            recipe = recipe,
+            localised_name = { "factoriolab-export.x-from-y-in", prototypes.fluid[name].localised_name, prototypes.fluid[info.input].localised_name, prototypes.entity[reactor_name].localised_name },
+            proto = proto
+          }
+        )
+      end
     end
   end
 
@@ -299,7 +400,7 @@ return function()
     local out, catalyst = recipes.products(proto.products)
 
     local producer_map = {}
-    function add_category(category)
+    local function add_category(category)
       local producers = state.producers.crafting[category]
       if not producers then
         return
@@ -323,41 +424,64 @@ return function()
       table.insert(producers, producer)
     end
 
-    local recipe = {
-      id = name,
-      icon = sprite,
-      time = proto.energy,
-      ["in"] = recipes.ingredients(proto),
-      out = out,
-      catalyst = catalyst,
-      disallowedEffects = utils.disallowed_effects(proto),
-      locations = utils.locations(proto)
-    }
+    local in_options = recipes.ingredients(proto)
 
-    local flags = {}
-    if recycling then
-      table.insert(flags, "recycling")
-    else
-      recipes.store_used_items(recipe)
-    end
+    for _, opt in pairs(in_options) do
+      local recipe_id = name
+      for _, fluid_id in pairs(opt.ids) do
+        recipe_id = recipe_id .. "-" .. fluid_id
+        technologies.add_recipe_alias(name, recipe_id)
+      end
 
-    if state.recipes_locked[name] then
-      table.insert(flags, "locked")
-    end
+      local recipe = {
+        id = recipe_id,
+        icon = sprite,
+        time = proto.energy,
+        ["in"] = opt.ingredients,
+        out = out,
+        catalyst = catalyst,
+        disallowedEffects = utils.disallowed_effects(proto),
+        locations = utils.locations(proto)
+      }
 
-    if next(producers) then
-      recipe.producers = producers
-    end
+      local flags = {}
+      if recycling then
+        table.insert(flags, "recycling")
+      else
+        recipes.store_used_items(recipe)
+      end
 
-    if next(flags) then
-      recipe.flags = flags
-    end
+      if state.recipes_locked[name] then
+        table.insert(flags, "locked")
+      end
 
-    table.insert(state.recipes_meta, {recipe = recipe, sprite = sprite, scale = 2, proto = proto})
+      if next(producers) then
+        recipe.producers = producers
+      end
 
-    local forceRecipe = state.player.force.recipes[name]
-    if (forceRecipe and forceRecipe.productivity_bonus > 0) then
-      state.data.defaults.recipeProductivity[recipe.id] = forceRecipe.productivity_bonus * 100
+      if next(flags) then
+        recipe.flags = flags
+      end
+
+      if opt.temp then
+        recipe.iconText = opt.temp .. "°"
+        table.insert(state.recipes_meta,
+          {
+            recipe = recipe,
+            localised_name = { "factoriolab-export.fluid-temp", proto.localised_name, opt.temp },
+            sprite =
+                sprite,
+            scale = 2,
+            proto = proto
+          })
+      else
+        table.insert(state.recipes_meta, { recipe = recipe, sprite = sprite, scale = 2, proto = proto })
+      end
+
+      local forceRecipe = state.player.force.recipes[name]
+      if (forceRecipe and forceRecipe.productivity_bonus > 0) then
+        state.data.defaults.recipeProductivity[recipe.id] = forceRecipe.productivity_bonus * 100
+      end
     end
   end
 

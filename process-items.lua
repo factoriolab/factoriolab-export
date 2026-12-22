@@ -3,6 +3,7 @@ local items = require("items")
 local iterate_collection = require("iterate-collection")
 local process_recipes = require("process-recipes")
 local state = require("state")
+local utils = require("utils")
 
 return function()
   local item_map = {}
@@ -22,8 +23,8 @@ return function()
       types = { "item" },
       stack = proto.stack_size,
       rocketCapacity = proto.weight and proto.weight > 0 and
-        math.floor(prototypes.utility_constants.default_rocket_lift_weight / proto.weight) or
-        nil
+          math.floor(prototypes.utility_constants.default_rocket_lift_weight / proto.weight) or
+          nil
     }
 
     if proto.fuel_value > 0 then
@@ -36,7 +37,7 @@ return function()
       state.items_used[item.id] = true
     end
 
-    table.insert(state.items_meta, {item = item, sprite = sprite, scale = 2, proto = proto})
+    table.insert(state.items_meta, { item = item, sprite = sprite, scale = 2, proto = proto })
     state.item_map[item.id] = item
     item_map[name] = item
   end
@@ -58,18 +59,18 @@ return function()
       local item = item_map[name] or entities.item(proto)
       item.belt = entities.pipe(proto)
       state.items_used[item.id] = true
-    elseif
-      proto.type == "assembling-machine" or proto.type == "boiler" or proto.type == "burner-generator" or
-        proto.type == "furnace" or
-        proto.type == "fusion-generator" or
-        proto.type == "fusion-reactor" or
-        proto.type == "generator" or
-        proto.type == "lab" or
-        proto.type == "mining-drill" or
-        proto.type == "offshore-pump" or
-        proto.type == "reactor" or
-        proto.type == "rocket-silo"
-     then
+    elseif proto.type == "assembling-machine"
+        or proto.type == "boiler"
+        or proto.type == "furnace"
+        or proto.type == "fusion-generator"
+        or proto.type == "fusion-reactor"
+        or proto.type == "generator"
+        or proto.type == "lab"
+        or proto.type == "mining-drill"
+        or proto.type == "offshore-pump"
+        or proto.type == "reactor"
+        or proto.type == "rocket-silo"
+    then
       local item = item_map[name] or entities.item(proto)
       local machine = entities.machine(proto, item)
       if machine then
@@ -91,20 +92,75 @@ return function()
     end
   end
 
+  local function has_ocean(name)
+    for surface_name, surface_proto in pairs(prototypes.space_location) do
+      if utils.has_ocean(surface_proto, name) then
+        return true
+      end
+    end
+
+    return false
+  end
+
   local function process_fluid(name, proto)
     if proto.parameter then
       return
     end
 
-    local sprite = "fluid/" .. name
-    local item = {
-      id = "fluid-" .. name,
-      icon = sprite,
-      types = { "fluid" }
-    }
+    -- Only add default temperature if fluid would be excluded otherwise
+    if utils.size(state.fluid_temps[name]) == 0 or has_ocean(name) then
+      items.add_temp(name, proto.default_temperature)
+    end
 
-    table.insert(state.items_meta, {item = item, sprite = sprite, scale = 2, proto = proto})
-    state.item_map[item.id] = item
+    local sprite = "fluid/" .. name
+    for temp, _ in pairs(state.fluid_temps[name]) do
+      local item = {
+        id = "fluid-" .. name,
+        icon = sprite,
+        types = { "fluid" }
+      }
+
+      if temp ~= proto.default_temperature then
+        item.id = item.id .. "-" .. temp
+      end
+
+      if utils.size(state.fluid_temps[name]) > 1 then
+        item.iconText = temp .. "°"
+        table.insert(state.items_meta,
+          {
+            item = item,
+            localised_name = { "factoriolab-export.fluid-temp", proto.localised_name, temp },
+            sprite =
+                sprite,
+            scale = 2,
+            proto = proto
+          })
+      else
+        table.insert(state.items_meta, { item = item, sprite = sprite, scale = 2, proto = proto })
+      end
+
+      state.item_map[item.id] = item
+    end
+  end
+
+  local function process_power()
+    table.insert(state.items_meta,
+      {
+        item = { id = "power", icon = "virtual-signal/signal-lightning", category = "power", row = 0 },
+        localised_name = { "factoriolab-export.power" },
+        sprite = "virtual-signal/signal-lightning",
+        scale = 2
+      })
+
+    table.insert(state.items_meta,
+      {
+        item = { id = "heat", icon = "virtual-signal/signal-thermometer-red", category = "power", row = 0 },
+        localised_name = { "factoriolab-export.heat" },
+        sprite = "virtual-signal/signal-thermometer-red",
+        scale = 2
+      })
+
+    script.on_event(defines.events.on_tick, process_recipes)
   end
 
   iterate_collection(
@@ -115,7 +171,7 @@ return function()
         prototypes.entity,
         process_entity,
         function()
-          iterate_collection(prototypes.fluid, process_fluid, process_recipes)
+          iterate_collection(prototypes.fluid, process_fluid, process_power)
         end
       )
     end

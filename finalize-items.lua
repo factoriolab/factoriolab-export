@@ -14,8 +14,13 @@ return function()
       item.category = meta.proto.group.name
     end
     table.insert(state.data.items, meta.item)
-    table.insert(state.icons, {sprite = meta.sprite, scale = meta.scale})
-    translations.add(meta.proto.localised_name, meta.item)
+    table.insert(state.icons, { sprite = meta.sprite, scale = meta.scale })
+
+    if meta.localised_name then
+      translations.add(meta.localised_name, meta.item)
+    elseif meta.proto then
+      translations.add(meta.proto.localised_name, meta.item)
+    end
   end
 
   script.on_event(defines.events.on_tick, finalize_recipes)

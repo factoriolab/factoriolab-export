@@ -1,19 +1,5 @@
 local utils = {}
 
-function convert_energy(energy)
-  return energy and energy > 0 and energy / 1000 * 60 or nil
-end
-
-function utils.usage(entity, quality)
-  local usage = entity.get_max_energy_usage(quality)
-  return convert_energy(usage)
-end
-
-function utils.drain(entity)
-  local drain = entity.electric_energy_source_prototype and entity.electric_energy_source_prototype.drain
-  return convert_energy(drain)
-end
-
 function utils.disallowed_effects(entity)
   if not entity.allowed_effects then
     return nil
@@ -29,56 +15,11 @@ function utils.disallowed_effects(entity)
   return #result > 0 and result or nil
 end
 
-function utils.size(entity)
-  local box = entity.collision_box
-  if not box then
-    return {0, 0}
-  end
-
-  local left, top, right, bottom = 0
-  if box[1] then
-    left = box[1][1]
-    top = box[1][2]
-    right = box[2][1]
-    bottom = box[2][2]
-  else
-    left = box.left_top.x
-    top = box.left_top.y
-    right = box.right_bottom.x
-    bottom = box.right_bottom.y
-  end
-
-  if entity.has_flag("placeable-off-grid") then
-    return {right - left, bottom - top}
-  end
-
-  local width_even = (entity.tile_width % 2) == 0
-  local height_even = (entity.tile_height % 2) == 0
-
-  -- Count tile centers occluded by collision box
-  local tile_width, tile_height
-  if width_even then
-    -- Box origin is offset 0.5 from tile centers
-    tile_width = math.floor(0.5 - left) + math.floor(0.5 + right)
-  else
-    -- Add 1 for the box's {0, 0}
-    tile_width = 1 + math.floor(-left) + math.floor(right)
-  end
-
-  if height_even then
-    tile_height = math.floor(0.5 - top) + math.floor(0.5 + bottom)
-  else
-    tile_height = 1 + math.floor(-top) + math.floor(bottom)
-  end
-
-  return {tile_width, tile_height}
-end
-
-function eval_surface_conditions(location, conditions)
+local function eval_surface_conditions(location, conditions)
   for _, condition in ipairs(conditions) do
     local value =
-      location.surface_properties and location.surface_properties[condition.property] or
-      prototypes.surface_property[condition.property].default_value
+        location.surface_properties and location.surface_properties[condition.property] or
+        prototypes.surface_property[condition.property].default_value
     if condition.max and value > condition.max then
       return false
     end
@@ -117,15 +58,11 @@ function utils.locations(entity)
   return result
 end
 
-function utils.energy_type(entity)
-  return entity.electric_energy_source_prototype and "electric" or entity.burner_prototype and "burner" or nil
-end
-
 function utils.is_crafting_machine(entity)
   return entity.type == "assembling-machine" or entity.type == "furnace" or entity.type == "rocket-silo"
 end
 
-function modules(entity, quality)
+local function modules(entity, quality)
   if quality and entity.quality_affects_module_slots then
     if quality.beacon_module_slots_bonus and entity.type == "beacon" then
       return entity.module_inventory_size + quality.beacon_module_slots_bonus
@@ -148,9 +85,9 @@ end
 
 function utils.has_ocean(planet, name)
   if
-    planet.type ~= "planet" or not planet.map_gen_settings or not planet.map_gen_settings.autoplace_settings.tile or
+      planet.type ~= "planet" or not planet.map_gen_settings or not planet.map_gen_settings.autoplace_settings.tile or
       not planet.map_gen_settings.autoplace_settings.tile.settings
-   then
+  then
     return false
   end
 
@@ -166,9 +103,9 @@ end
 
 function utils.has_resource(planet, name)
   if
-    planet.type ~= "planet" or not planet.map_gen_settings or not planet.map_gen_settings.autoplace_settings.entity or
+      planet.type ~= "planet" or not planet.map_gen_settings or not planet.map_gen_settings.autoplace_settings.entity or
       not planet.map_gen_settings.autoplace_settings.entity.settings
-   then
+  then
     return false
   end
 
@@ -182,8 +119,11 @@ end
 function utils.compare_protos(a, b)
   local ap = a.proto
   local bp = b.proto
-  local result = nil
-  if ap.group.order ~= bp.group.order then
+  if not ap then
+    return bp == nil
+  elseif not bp then
+    return true
+  elseif ap.group.order ~= bp.group.order then
     return ap.group.order < bp.group.order
   elseif ap.group.name ~= bp.group.name then
     return ap.group.name < bp.group.name
@@ -209,6 +149,20 @@ function utils.first_product_proto(products)
   else
     return nil
   end
+end
+
+function utils.size(obj)
+  local count = 0
+
+  if not obj then
+    return count
+  end
+
+  for key, val in pairs(obj) do
+    count = count + 1;
+  end
+
+  return count
 end
 
 return utils
